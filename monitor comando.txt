@@ -1,0 +1,3 @@
+& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" device monitor -p COM3 -b 115200
+
+uitvoeren in de embeded sytems code map
