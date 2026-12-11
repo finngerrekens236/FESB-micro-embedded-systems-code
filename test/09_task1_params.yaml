@@ -1,0 +1,13 @@
+name: Task 1 - T3 at boot, profile/set/show params via Serial
+version: 1
+steps:
+  - wait-serial: 'T3 RESULT: PASS'
+  - write-serial: "profile C\n"
+  - wait-serial: 'OK profile C'
+  - write-serial: "set pump.I 950\n"
+  - wait-serial: 'OK pump.I = 950'
+  - write-serial: "show params\n"
+  - wait-serial: 'profile   = C'
+  - write-serial: "t3\n"
+  - wait-serial: 'T3 RESULT: PASS'
+  - delay: 200ms
