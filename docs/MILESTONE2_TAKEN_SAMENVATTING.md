@@ -1,0 +1,31 @@
+# Milestone 2 – Samenvatting per taak
+
+Korte beschrijving van Taak 1–6. Details en eisen: `docs/MILESTONE2_EISEN.md`; bron: `docs/Milestone2_Virtual_Energy_and_Fault_Monitoring_v1.pdf`.
+
+### Taak 1 – Componentmodel en energiegrens
+
+Elk onderdeel krijgt in het Basic model een constant vermogen zolang het aan staat (P = U × I): pomp 12 W (apart per vloeistof), klep 3,6 W, relay coil 0,35 W per kanaal en ESP32 0,5 W actief of 0,05 W standby. Alle parameters staan in één configuratietabel (`LOAD_DEFAULTS`); de controller-code bevat geen van deze getallen. Er worden twee energieën apart gerapporteerd: E_load (verbruikt in de componenten) en E_supply (uit de voeding, waarbij de 5 V kant door het converterrendement η5V wordt gedeeld). Vier profielen bepalen met welke waarden gerekend wordt: A = relays, B = MOSFETs, C = relays met ESP32-standby tussen cycli, D = MOSFETs met standby. Via de Serial monitor kan het profiel en elke parameter tijdens runtime gewijzigd worden (`profile C`, `set pump.I 950`, `show params`). `applyOutputs()` is de enige plek die de outputs schrijft en meldt elke wijziging aan de energiemonitor. Test T3 bevestigt het model: 16,80 W tijdens spuiten, 4,45 W met alleen een klep open en 0,50 W met alles uit.
+
+### Taak 2 – Energie-integratie
+
+In het Basic model is het vermogen constant zolang de outputs niet veranderen. De energie per stand is daarom vermogen × tijd in die stand (bijv. 30 s spuiten × 16,8 W = 504 J). Bij elke output-wijziging (`applyOutputs()`) wordt het oude vermogen vermenigvuldigd met de verstreken tijd en opgeteld; daarna geldt het nieuwe vermogen. Dit geeft de exacte energie van het model, zonder sampling.
+
+Vermogen wordt opgeslagen in mW, tijd in ms en energie in µJ (`uint64_t`, mW × ms = µJ), met een cast naar 64 bit vóór de vermenigvuldiging om overflow te voorkomen. Float wordt niet gebruikt, omdat kleine stapjes bij een groot totaal wegvallen door afronding. De tijd (`nowMs`) wordt aan de module meegegeven in plaats van `millis()` aan te roepen, zodat lange scenario's (24 h, millis-rollover) op de PC getest kunnen worden. De energie wordt bijgehouden per wasbeurt (E_load en E_supply), in totaal, per component en per stand.
+
+### Taak 3 – Foutafhandeling
+
+Het systeem herkent fouten en gaat dan naar een veilige ERROR-stand. In Wokwi komen er drie inputs bij: een slide switch voor FLOW (GPIO 32, LOW = flow aanwezig), een DIP switch voor tank-low per vloeistof (GPIO 13/14/4) en een ACK knop (GPIO 23). De herkende fouten zijn: F01 (geen flow binnen 3,0 s na pomp aan), F02 (flow > 1,0 s weg tijdens het spuiten), F04 (tank leeg: bij START weigeren, tijdens een cyclus ERROR), F05 (een stand duurt langer dan gepland + 2,0 s), F06 (`applyOutputs()` detecteert een verboden outputcombinatie) en F08 (reset door de task watchdog).
+
+Bij een fout gaan alle outputs in dezelfde loop-iteratie uit. De eerste fout wordt vastgehouden als primaire oorzaak (first-out) en latere fouten worden als secundair gelogd. In ERROR wordt START genegeerd; de stand wordt alleen verlaten met ACK, en alleen als de foutconditie weg is. Het energierapport sluit de cyclus af met `ABORTED_Fxx`. De task watchdog (≈ 2 s) wordt getest met een `hang` commando: na de reset blijven de outputs uit, wordt de reset-oorzaak gelogd en start de cyclus niet vanzelf opnieuw. De fouten worden aangetoond met de tests FI-1 t/m FI-5 en de Logic Analyzer.
+
+### Taak 4 – Virtuele accu en dagprofiel
+
+Met de E_supply uit het energiemodel wordt geschat hoe lang het systeem op een accu kan werken. Uitgangspunt is een 3S Li-ion accu van 11,1 V en 2500 mAh (27,75 Wh), waarvan 85 % bruikbaar is: 23,59 Wh. Het dagverbruik is E_dag = N × E_supply,cyclus + (P_standby / η5V,stby) × (24 h − N × T_cyclus). De autonomie wordt uitgedrukt in dagen en uren voor N = 1, 10 en 50 standaard wasbeurten per dag. Ter controle geldt dat N = 0, P_standby = 0,5 W en η = 1 precies 12,0 Wh/dag en 47,2 h autonomie geeft. Een eerste schatting voor N = 10 (profiel A) laat zien dat het standby-verbruik (≈ 17 Wh) het verbruik van de wasbeurten (≈ 4,3 Wh) ruim overstijgt; het grootste deel van de energie gaat dus op aan wachten, niet aan wassen. Dit is een schatting op basis van energie bij nominale condities, geen gemeten laadtoestand.
+
+### Taak 5 – Vergelijking van energiebesparende strategieën
+
+De profielen A–D worden onder gelijke omstandigheden vergeleken: standaard wasbeurt (30 / 20 / 40 s), hetzelfde idle-schema en N = 1, 10 en 50 wasbeurten per dag. Per profiel worden E_supply per wasbeurt, standby-energie per dag, dagverbruik, autonomie en de besparing ten opzichte van A gerapporteerd, aangevuld met één grafiek van het dagverbruik per profiel, opgesplitst in wasenergie en standby-energie. Een eerste schatting voor N = 10 laat zien dat MOSFETs (B) slechts enkele procenten besparen, terwijl ESP32-standby tussen cycli (C) het dagverbruik terugbrengt van circa 21 Wh naar circa 6 Wh; D combineert beide en is daarmee het zuinigst, maar nauwelijks beter dan C. Voor profiel A is de wasenergie gelijk aan de standby-energie bij ongeveer N ≈ 38. De grootste winst zonder het wasproces te veranderen zit dus in standby, ten koste van extra complexiteit (wake-up op START). Omdat low-power sleep in Wokwi niet gesimuleerd kan worden, zijn profielen C en D gemodelleerd en niet gedemonstreerd.
+
+### Taak 6 – Verificatie
+
+Aan het eind worden alle tests (T1–T12) opnieuw uitgevoerd op de definitieve codeversie, zodat aangetoond wordt dat latere wijzigingen geen eerder werkende functionaliteit hebben gebroken. De verificatie gebeurt op drie niveaus: (L1) unit tests van de EnergyMonitor en de modellen op de PC (g++ of PlatformIO native) met een geïnjecteerde klok, (L2) integratietests in Wokwi met Serial logs en VCD-opnames van de Logic Analyzer, en (L3) onafhankelijke analytische referenties uit Appendix A. Alle verwachte waarden gaan uit van het Basic model. L1-tests moeten binnen 0,1 % van de referentie liggen, L2-tests binnen 1 % (door loop-vertraging) en gevallen met nul energie moeten exact nul zijn. Het resultaat is één geconsolideerde testlog en een overzicht van tests waarvan de uitkomst sinds de eerste inlevering is veranderd, met de reden daarvan.
