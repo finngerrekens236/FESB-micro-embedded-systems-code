@@ -1,0 +1,58 @@
+Wokwi CLI v0.29.1 (0aa185144b92)
+Connected to Wokwi Simulation API 1.0.0-20261208-g9a5b3e8a
+Starting simulation...
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:1156
+load:0x40078000,len:11456
+ho 0 tail 12 room 4
+load:0x40080400,len:2972
+entry 0x400805dc
+Pump: OFF | V1: OFF | V2: OFF | V3: OFF
+POWER: P_load = 500.000 mW | P_supply = 714.286 mW (profile A, between cycles)
+SYSTEM READY
+STATE: IDLE
+T3: instantaneous power, profile A, 12.0 V (P_load)
+  spraying (pump + V1)   expected 16800 mW  got 16800.000 mW  PASS
+  valve only (V1)        expected  4450 mW  got  4450.000 mW  PASS
+  all off                expected   500 mW  got   500.000 mW  PASS
+T3 RESULT: PASS
+[Task 1 - T3 at boot, profile/set/show params via Serial] Expected text matched: "T3 RESULT: PASS"
+> profile C
+OK profile C
+[Task 1 - T3 at boot, profile/set/show params via Serial] Expected text matched: "OK profile C"
+ (relays, ESP standby)
+POWER: P_load = 50.000 mW | P_supply = 71.429 mW (profile C, between cycles)
+> set pump.I 950
+OK pump.I = 950
+[Task 1 - T3 at boot, profile/set/show params via Serial] Expected text matched: "OK pump.I = 950"
+POWER: P_load = 50.000 mW | P_supply = 71.429 mW (profile C, between cycles)
+> show params
+PARAMS (Basic model, integers):
+  pump1.I   = 950 mA
+  pump2.I   = 950 mA
+  pump3.I   = 950 mA
+  valve.I   = 300 mA
+  relay.P   = 350 mW per channel
+  rds       = 50 mOhm
+  esp.act   = 500 mW
+  esp.stby  = 50 mW
+  eta       = 850 permille
+  eta.stby  = 700 permille
+  vs        = 12000 mV
+  profile   = C
+[Task 1 - T3 at boot, profile/set/show params via Serial] Expected text matched: "profile   = C"
+ (relays, ESP standby)
+> t3
+T3: instantaneous power, profile A, 12.0 V (P_load)
+  spraying (pump + V1)   expected 16800 mW  got 16800.000 mW  PASS
+  valve only (V1)        expected  4450 mW  got  4450.000 mW  PASS
+  all off                expected   500 mW  got   500.000 mW  PASS
+T3 RESULT: PASS
+[Task 1 - T3 at boot, profile/set/show params via Serial] Expected text matched: "T3 RESULT: PASS"
+[Task 1 - T3 at boot, profile/set/show params via Serial] delay 200ms
+[Task 1 - T3 at boot, profile/set/show params via Serial] Scenario completed successfully
